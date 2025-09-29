@@ -21,9 +21,9 @@ const Users = () => {
   const [users, setUsers] = useState<User[]>([
     {
       id: '1',
-      firstName: 'John',
-      lastName: 'Anderson',
-      email: 'john.anderson@company.com',
+      firstName: 'Darren',
+      lastName: 'Avila',
+      email: 'avila.renren@gmail.com',
       phone: '+63 912 345 6789',
       role: 'Administrator',
       department: 'Water Management',
@@ -35,9 +35,9 @@ const Users = () => {
     },
     {
       id: '2',
-      firstName: 'Maria',
-      lastName: 'Santos',
-      email: 'maria.santos@company.com',
+      firstName: 'Mark Justine',
+      lastName: 'Abdullah',
+      email: 'markjustine.panget@gmail.com',
       phone: '+63 917 234 5678',
       role: 'Operator',
       department: 'System Operations',
@@ -49,9 +49,9 @@ const Users = () => {
     },
     {
       id: '3',
-      firstName: 'Carlos',
-      lastName: 'Reyes',
-      email: 'carlos.reyes@company.com',
+      firstName: 'Von Cedric',
+      lastName: 'Ranola',
+      email: 'voncedricranola@gmail.com',
       phone: '+63 905 876 5432',
       role: 'Maintenance',
       department: 'Technical Support',
@@ -63,9 +63,9 @@ const Users = () => {
     },
     {
       id: '4',
-      firstName: 'Ana',
-      lastName: 'Garcia',
-      email: 'ana.garcia@company.com',
+      firstName: 'Dexter',
+      lastName: 'Cabubas',
+      email: 'cabubasdexter@gmail.com',
       phone: '+63 926 789 1234',
       role: 'Viewer',
       department: 'Quality Assurance',
@@ -75,6 +75,7 @@ const Users = () => {
       avatar: '👩‍💻',
       permissions: ['read']
     }
+    
   ]);
 
   const [selectedUser, setSelectedUser] = useState<User | null>(null);

@@ -10,6 +10,7 @@ interface FormData {
   Email: string;
   Password: string;
   Confirm_Password: string;
+  Role: string;
 }
 
 interface FormErrors {
@@ -23,6 +24,16 @@ interface ModalState {
   message: string;
 }
 
+// 🔹 Updated Role Options
+const ROLE_OPTIONS = [
+  { value: "", label: "Select a role" },
+  { value: "administrator", label: "Administrator" },
+  { value: "operator", label: "Operator" },
+  { value: "maintenance", label: "Maintenance" },
+  { value: "viewer", label: "Viewer" },
+];
+
+
 export default function Signup() {
   const [form, setForm] = useState<FormData>({
     First_Name: "",
@@ -31,6 +42,7 @@ export default function Signup() {
     Email: "",
     Password: "",
     Confirm_Password: "",
+    Role: "",
   });
 
   const [errors, setErrors] = useState<FormErrors>({});
@@ -45,7 +57,7 @@ export default function Signup() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
 
@@ -62,6 +74,7 @@ export default function Signup() {
     if (!form.Password) newErrors.Password = "Password is required";
     if (!form.Confirm_Password)
       newErrors.Confirm_Password = "Please confirm your password";
+    if (!form.Role) newErrors.Role = "Please select a role";
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (form.Email && !emailRegex.test(form.Email))
@@ -109,6 +122,7 @@ export default function Signup() {
         Email: form.Email.trim().toLowerCase(),
         Password: form.Password,
         Confirm_Password: form.Confirm_Password,
+        Role: form.Role,
       };
 
       // Real API call for account creation + email verification
@@ -136,6 +150,7 @@ export default function Signup() {
           Email: "",
           Password: "",
           Confirm_Password: "",
+          Role: "",
         });
       } else {
         // Handle specific error cases
@@ -252,6 +267,33 @@ export default function Signup() {
             />
             {errors.Email && (
               <p className="text-red-500 text-xs mt-1">{errors.Email}</p>
+            )}
+          </div>
+
+          {/* Role */}
+          <div className="col-span-1 md:col-span-2">
+            <label className="block mb-1 text-sm font-medium text-Black-700">
+              Role <span className="text-red-500">*</span>
+            </label>
+            <select
+              name="Role"
+              value={form.Role}
+              onChange={handleChange}
+              className={`w-full p-3 border rounded-lg focus:outline-none focus:ring-2 transition-colors ${
+                errors.Role
+                  ? "border-red-300 focus:ring-red-500"
+                  : "border-Black-300 focus:ring-blue-500"
+              }`}
+              disabled={isLoading}
+            >
+              {ROLE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            {errors.Role && (
+              <p className="text-red-500 text-xs mt-1">{errors.Role}</p>
             )}
           </div>
 

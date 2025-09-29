@@ -4,7 +4,7 @@ const cors = require("cors");
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
 const nodemailer = require("nodemailer");
-const jwt = require("jsonwebtoken"); // Add this import
+const jwt = require("jsonwebtoken");
 
 const app = express();
 const port = 5000;
@@ -31,27 +31,26 @@ db.connect((err) => {
 
 // Email transporter setup
 const transporter = nodemailer.createTransport({
-  service: 'gmail',
+  service: "gmail",
   auth: {
-    user: 'AquaLuminus25@gmail.com',
-    pass: 'oycr rvtj tgjm nfhb'
+    user: "AquaLuminus25@gmail.com",
+    pass: "oycr rvtj tgjm nfhb"
   }
 });
 
 // Generate activation token
 const generateActivationToken = () => {
-  return crypto.randomBytes(32).toString('hex');
+  return crypto.randomBytes(32).toString("hex");
 };
 
 // Send activation email
 const sendActivationEmail = async (email, firstName, token) => {
-  // ✅ CORRECT: Activation link points to backend (port 5000)
   const activationUrl = `http://localhost:5000/activate?token=${token}&email=${email}`;
 
   const mailOptions = {
-    from: 'AquaLuminus25@gmail.com',
+    from: "AquaLuminus25@gmail.com",
     to: email,
-    subject: 'Activate Your AquaLuminus Account',
+    subject: "Activate Your AquaLuminus Account",
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #1E40AF;">Welcome to AquaLuminus, ${firstName}!</h2>
@@ -81,25 +80,35 @@ const sendActivationEmail = async (email, firstName, token) => {
     await transporter.sendMail(mailOptions);
     return { success: true };
   } catch (error) {
-    console.error('Email sending error:', error);
+    console.error("Email sending error:", error);
     return { success: false, error: error.message };
   }
 };
 
-// POST - Sign up with email verification
+// ======================= SIGNUP =======================
 app.post("/sign_up", async (req, res) => {
   console.log("=== SIGNUP REQUEST ===");
   console.log("req.body:", req.body);
 
-  const { First_Name, Middle_Name, Last_Name, Email, Password, Confirm_Password } = req.body;
+  const {
+    First_Name,
+    Middle_Name,
+    Last_Name,
+    Email,
+    Password,
+    Confirm_Password,
+    Role
+  } = req.body;
 
   // Validation
   const missingFields = [];
-  if (!First_Name || First_Name.trim() === '') missingFields.push('First_Name');
-  if (!Last_Name || Last_Name.trim() === '') missingFields.push('Last_Name');
-  if (!Email || Email.trim() === '') missingFields.push('Email');
-  if (!Password || Password.trim() === '') missingFields.push('Password');
-  if (!Confirm_Password || Confirm_Password.trim() === '') missingFields.push('Confirm_Password');
+  if (!First_Name || First_Name.trim() === "") missingFields.push("First_Name");
+  if (!Last_Name || Last_Name.trim() === "") missingFields.push("Last_Name");
+  if (!Email || Email.trim() === "") missingFields.push("Email");
+  if (!Password || Password.trim() === "") missingFields.push("Password");
+  if (!Confirm_Password || Confirm_Password.trim() === "")
+    missingFields.push("Confirm_Password");
+  if (!Role || Role.trim() === "") missingFields.push("Role");
 
   if (missingFields.length > 0) {
     return res.status(400).json({
@@ -133,41 +142,49 @@ app.post("/sign_up", async (req, res) => {
       const activationToken = generateActivationToken();
       const tokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
-      // Insert user with inactive status
       const sql = `INSERT INTO sign_up 
-        (First_Name, Middle_Name, Last_Name, Email, Password, activation_token, token_expiry, is_active) 
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+        (First_Name, Middle_Name, Last_Name, Email, Password, Role, activation_token, token_expiry, is_active) 
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
-      db.query(sql, [
-        First_Name,
-        Middle_Name,
-        Last_Name,
-        Email,
-        hashedPassword,
-        activationToken,
-        tokenExpiry,
-        false
-      ], async (err, result) => {
-        if (err) {
-          console.error("Database insertion error:", err);
-          return res.status(500).json({ message: "Failed to create account" });
+      db.query(
+        sql,
+        [
+          First_Name,
+          Middle_Name,
+          Last_Name,
+          Email,
+          hashedPassword,
+          Role,
+          activationToken,
+          tokenExpiry,
+          false
+        ],
+        async (err, result) => {
+          if (err) {
+            console.error("Database insertion error:", err);
+            return res.status(500).json({ message: "Failed to create account" });
+          }
+
+          // Send activation email
+          const emailResult = await sendActivationEmail(
+            Email,
+            First_Name,
+            activationToken
+          );
+
+          if (emailResult.success) {
+            res.json({
+              message: "Account created! Activation link sent to your email.",
+              userId: result.insertId
+            });
+          } else {
+            res.status(500).json({
+              message:
+                "Account created but failed to send activation email. Please contact support."
+            });
+          }
         }
-
-        // Send activation email
-        const emailResult = await sendActivationEmail(Email, First_Name, activationToken);
-
-        if (emailResult.success) {
-          res.json({
-            message: "Account created! Activation link sent to your email.",
-            userId: result.insertId
-          });
-        } else {
-          // Account created but email failed
-          res.status(500).json({
-            message: "Account created but failed to send activation email. Please contact support."
-          });
-        }
-      });
+      );
     });
   } catch (error) {
     console.error("Signup error:", error);
@@ -175,62 +192,58 @@ app.post("/sign_up", async (req, res) => {
   }
 });
 
-// POST - Login endpoint (NEW)
+// ======================= LOGIN =======================
 app.post("/api/auth/login", async (req, res) => {
   console.log("=== LOGIN REQUEST ===");
   console.log("req.body:", req.body);
 
   const { email, password } = req.body;
 
-  // Input validation
   if (!email || !password) {
     return res.status(400).json({
-      message: 'Email and password are required'
+      message: "Email and password are required"
     });
   }
 
-  // Validate email format
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {
     return res.status(400).json({
-      message: 'Please enter a valid email address'
+      message: "Please enter a valid email address"
     });
   }
 
   try {
-    // Query the sign_up table
     const sql = "SELECT * FROM sign_up WHERE Email = ?";
 
     db.query(sql, [email.toLowerCase()], async (err, results) => {
       if (err) {
         console.error("Database error:", err);
         return res.status(500).json({
-          message: 'Database error occurred'
+          message: "Database error occurred"
         });
       }
 
       if (results.length === 0) {
         return res.status(401).json({
-          message: 'Invalid email or password'
+          message: "Invalid email or password"
         });
       }
 
       const user = results[0];
 
-      // Check if account is activated
       if (!user.is_active) {
         return res.status(401).json({
-          message: 'Please activate your account first. Check your email for the activation link.'
+          message:
+            "Please activate your account first. Check your email for the activation link."
         });
       }
 
       try {
-        // Compare password with hashed password
         const isPasswordValid = await bcrypt.compare(password, user.Password);
 
         if (!isPasswordValid) {
           return res.status(401).json({
-            message: 'Invalid email or password'
+            message: "Invalid email or password"
           });
         }
 
@@ -239,48 +252,46 @@ app.post("/api/auth/login", async (req, res) => {
           {
             userId: user.id,
             email: user.Email,
-            firstName: user.First_Name
+            firstName: user.First_Name,
+            role: user.Role
           },
-          process.env.JWT_SECRET || 'aqualuminus-secret-key-2024',
-          { expiresIn: '24h' }
+          process.env.JWT_SECRET || "aqualuminus-secret-key-2024",
+          { expiresIn: "24h" }
         );
 
-        // Prepare user data (remove sensitive info)
         const userData = {
           id: user.id,
           firstName: user.First_Name,
           middleName: user.Middle_Name,
           lastName: user.Last_Name,
           email: user.Email,
+          role: user.Role,
           isActive: user.is_active
         };
 
         console.log("Login successful for:", user.Email);
 
-        // Send success response
         res.status(200).json({
-          message: 'Login successful',
+          message: "Login successful",
           user: userData,
           token: token
         });
-
       } catch (bcryptError) {
         console.error("Password comparison error:", bcryptError);
         return res.status(500).json({
-          message: 'Authentication error occurred'
+          message: "Authentication error occurred"
         });
       }
     });
-
   } catch (error) {
-    console.error('Login error:', error);
+    console.error("Login error:", error);
     res.status(500).json({
-      message: 'Internal server error'
+      message: "Internal server error"
     });
   }
 });
 
-// GET - Activate account
+// ======================= ACTIVATE =======================
 app.get("/activate", (req, res) => {
   const { token, email } = req.query;
 
@@ -291,7 +302,6 @@ app.get("/activate", (req, res) => {
     `);
   }
 
-  // Find user with matching token and email
   const sql = `SELECT * FROM sign_up 
                WHERE Email = ? AND activation_token = ? AND token_expiry > NOW()`;
 
@@ -311,12 +321,11 @@ app.get("/activate", (req, res) => {
       `);
     }
 
-    // Activate the account
     const updateSql = `UPDATE sign_up 
                        SET is_active = true, activation_token = NULL, token_expiry = NULL 
                        WHERE Email = ?`;
 
-    db.query(updateSql, [email], (err, result) => {
+    db.query(updateSql, [email], (err) => {
       if (err) {
         console.error("Activation error:", err);
         return res.status(500).send(`
@@ -325,10 +334,9 @@ app.get("/activate", (req, res) => {
         `);
       }
 
-      // ✅ FIXED: Redirect to frontend login page (port 5173)
       res.send(`
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 50px auto; text-align: center; padding: 20px;">
-          <h2 style="color: #10B981;">✅ Account Activated Successfully!</h2>
+          <h2 style="color: #10B981;">Account Activated Successfully!</h2>
           <p>Your AquaLuminus account has been activated. You can now login.</p>
           <div style="margin: 30px 0;">
             <a href="http://localhost:5173/login" 
@@ -337,48 +345,42 @@ app.get("/activate", (req, res) => {
             </a>
           </div>
         </div>
-        <script>
-          setTimeout(() => {
-            window.location.href = 'http://localhost:5173/login';
-          }, 5173);
-        </script>
       `);
     });
-  })
+  });
 });
 
-// Test route
-app.get("/", (req, res) => {
-  res.send("AquaLuminus Server is working ✅");
-});
-
-// Add this middleware function for JWT verification (add this near the top after your imports)
+// ======================= AUTH MIDDLEWARE =======================
 const authenticateToken = (req, res, next) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
+  const authHeader = req.headers["authorization"];
+  const token = authHeader && authHeader.split(" ")[1];
 
   if (!token) {
-    return res.status(401).json({ message: 'Access token required' });
+    return res.status(401).json({ message: "Access token required" });
   }
 
-  jwt.verify(token, process.env.JWT_SECRET || 'aqualuminus-secret-key-2024', (err, user) => {
-    if (err) {
-      return res.status(403).json({ message: 'Invalid or expired token' });
+  jwt.verify(
+    token,
+    process.env.JWT_SECRET || "aqualuminus-secret-key-2024",
+    (err, user) => {
+      if (err) {
+        return res.status(403).json({ message: "Invalid or expired token" });
+      }
+      req.user = user;
+      next();
     }
-    req.user = user;
-    next();
-  });
+  );
 };
 
-// Add this new endpoint after your login endpoint
+// ======================= USER PROFILE =======================
 app.get("/api/user/profile", authenticateToken, (req, res) => {
   console.log("=== USER PROFILE REQUEST ===");
   console.log("User from token:", req.user);
 
   const userId = req.user.userId;
 
-  // Query the sign_up table for user details
-  const sql = "SELECT First_Name, Last_Name, Middle_Name, Email FROM sign_up WHERE id = ?";
+  const sql =
+    "SELECT First_Name, Last_Name, Middle_Name, Email, Role FROM sign_up WHERE id = ?";
 
   db.query(sql, [userId], (err, results) => {
     if (err) {
@@ -396,11 +398,13 @@ app.get("/api/user/profile", authenticateToken, (req, res) => {
       first_name: user.First_Name,
       last_name: user.Last_Name,
       middle_name: user.Middle_Name,
-      email: user.Email
+      email: user.Email,
+      role: user.Role
     });
   });
 });
-// Start server
+
+// ======================= SERVER START =======================
 app.listen(port, () => {
   console.log(`Server running on http://localhost:${port}`);
 });
